@@ -1,0 +1,26 @@
+project_id: acme-platform-prod
+deployments:
+  uat-monthly:
+    description: UAT Linux patching, 2nd Tuesday
+    instance_labels: {env: uat, patch-group: linux}
+    zones: [us-central1-a, us-central1-b]
+    time_zone: America/Chicago
+    week_ordinal: 2
+    day_of_week: TUESDAY
+    hours: 22
+    minutes: 0
+    duration: 7200s
+    reboot_config: DEFAULT
+    zonal_percent: 50
+  prod-monthly:
+    description: Prod Linux patching, 3rd Saturday (one week after UAT soak)
+    instance_labels: {env: prod, patch-group: linux}
+    zones: [us-central1-a, us-central1-b, us-central1-c]
+    time_zone: America/Chicago
+    week_ordinal: 3
+    day_of_week: SATURDAY
+    hours: 1
+    minutes: 0
+    duration: 10800s
+    reboot_config: DEFAULT
+    zonal_percent: 25

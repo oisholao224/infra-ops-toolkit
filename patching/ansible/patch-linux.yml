@@ -1,0 +1,99 @@
+# Rolling OS patching for RHEL- and Debian-family hosts.
+#   ansible-playbook patch-linux.yml -l uat --check      # dry run
+#   ansible-playbook patch-linux.yml -l prod -e change_ticket=CHG0012345 -e patch_serial=1
+# (serial is a play keyword, so it is set with -e rather than in inventory group_vars)
+- name: Pre-flight
+  hosts: all
+  gather_facts: true
+  become: true
+  tasks:
+    - name: Require a change ticket for prod
+      ansible.builtin.assert:
+        that: change_ticket is defined
+        fail_msg: "Pass -e change_ticket=<CHG number> when patching prod"
+      when: "'prod' in group_names"
+
+    - name: Check free space on /
+      ansible.builtin.assert:
+        that: >-
+          (ansible_mounts | selectattr('mount', 'equalto', '/') | first).size_available
+          > (patch_min_free_mb | int) * 1048576
+        fail_msg: "Less than {{ patch_min_free_mb }} MB free on / on {{ inventory_hostname }}"
+
+    - name: Record pre-patch kernel
+      ansible.builtin.set_fact:
+        kernel_before: "{{ ansible_kernel }}"
+
+- name: Patch (rolling)
+  hosts: all
+  become: true
+  serial: "{{ patch_serial | default('25%') }}"
+  max_fail_percentage: 0
+  tasks:
+    - name: Update all packages (RHEL family)
+      ansible.builtin.dnf:
+        name: "*"
+        state: latest
+        exclude: "{{ patch_exclude_packages }}"
+        update_cache: true
+      when: ansible_os_family == "RedHat"
+      register: dnf_result
+
+    - name: Update all packages (Debian family)
+      ansible.builtin.apt:
+        upgrade: dist
+        update_cache: true
+        autoremove: true
+      when: ansible_os_family == "Debian"
+      register: apt_result
+
+    - name: Is a reboot required? (Debian)
+      ansible.builtin.stat:
+        path: /var/run/reboot-required
+      register: deb_reboot
+      when: ansible_os_family == "Debian"
+
+    - name: Is a reboot required? (RHEL)
+      ansible.builtin.command: needs-restarting -r
+      register: rhel_reboot
+      changed_when: false
+      failed_when: rhel_reboot.rc not in [0, 1]
+      when: ansible_os_family == "RedHat"
+
+    - name: Reboot if needed
+      ansible.builtin.reboot:
+        reboot_timeout: 900
+        msg: "Patch reboot {{ change_ticket | default('non-prod') }}"
+      when:
+        - patch_window_reboot | bool
+        - (deb_reboot.stat.exists | default(false)) or (rhel_reboot.rc | default(0)) == 1
+
+    - name: Verify critical services are running
+      ansible.builtin.service_facts:
+
+    - name: Assert services healthy
+      ansible.builtin.assert:
+        that: ansible_facts.services[item + '.service'].state == 'running'
+        fail_msg: "{{ item }} is not running after patching on {{ inventory_hostname }}"
+      loop: "{{ patch_services_to_verify }}"
+
+- name: Report
+  hosts: all
+  gather_facts: true
+  become: false
+  tasks:
+    - name: Collect result line
+      ansible.builtin.set_fact:
+        patch_line: "{{ inventory_hostname }},{{ ansible_distribution }} {{ ansible_distribution_version }},{{ hostvars[inventory_hostname].kernel_before | default('?') }},{{ ansible_kernel }}"
+
+    - name: Write CSV report on the control node
+      ansible.builtin.copy:
+        dest: "./patch-report-{{ change_ticket | default('adhoc') }}.csv"
+        content: |
+          host,os,kernel_before,kernel_after
+          {% for h in ansible_play_hosts %}
+          {{ hostvars[h].patch_line }}
+          {% endfor %}
+        mode: "0644"
+      delegate_to: localhost
+      run_once: true

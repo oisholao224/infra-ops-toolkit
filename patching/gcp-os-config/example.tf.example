@@ -1,0 +1,7 @@
+# Wire values.example.yaml into the module (rename to example.tf):
+locals { v = yamldecode(file("${path.module}/values.example.yaml")) }
+module "patching" {
+  source      = "./"
+  project_id  = local.v.project_id
+  deployments = local.v.deployments
+}

@@ -1,0 +1,6 @@
+.terraform/
+.terraform.lock.hcl
+__pycache__/
+.pytest_cache/
+build/
+patch-report-*.csv

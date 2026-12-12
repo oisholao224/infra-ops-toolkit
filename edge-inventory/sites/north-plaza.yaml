@@ -1,0 +1,12 @@
+site: north-plaza
+customer: tollco-east
+location: Mile 12 northbound
+cidr: 10.50.1.0/24
+mgmt_cidr: 10.150.1.0/26
+k8s_cluster: edge-north
+nodes:
+  - {hostname: north-edge01, role: control-plane, ip: 10.50.1.10, mgmt_ip: 10.150.1.10}
+  - {hostname: north-edge02, role: worker, ip: 10.50.1.11, mgmt_ip: 10.150.1.11}
+  - {hostname: north-edge03, role: worker, ip: 10.50.1.12, mgmt_ip: 10.150.1.12}
+  - {hostname: north-lane01, role: lane-controller, ip: 10.50.1.101}
+  - {hostname: north-lane02, role: lane-controller, ip: 10.50.1.102}

@@ -1,0 +1,10 @@
+site: south-plaza
+customer: tollco-east
+location: Mile 30 southbound
+cidr: 10.50.2.0/24
+mgmt_cidr: 10.150.2.0/26
+k8s_cluster: edge-south
+nodes:
+  - {hostname: south-edge01, role: control-plane, ip: 10.50.2.10, mgmt_ip: 10.150.2.10}
+  - {hostname: south-edge02, role: worker, ip: 10.50.2.11, mgmt_ip: 10.150.2.11}
+  - {hostname: south-lane01, role: lane-controller, ip: 10.50.2.101}
