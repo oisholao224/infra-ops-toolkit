@@ -31,4 +31,4 @@ jobs:
       - working-directory: edge-inventory
         run: |
           python -m edgeinv validate
-          pytest -q
+          python -m pytest -q
